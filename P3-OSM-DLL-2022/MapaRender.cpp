@@ -5,6 +5,11 @@
 #include "MapaSolucio.h"
 
 
+//Poso aixo pels test que no estan ambla entrega
+#ifdef _WIN32
+int executaTests();
+#endif
+
 #if defined(_MSC_VER)  // Aquest arxiu només a WPF Gràfic (no a Caronte)
 
 MapaRender* MapaRender::m_singleton = nullptr;
@@ -15,6 +20,11 @@ MapaRender::MapaRender() {
     
     // TODO: Cal que instancieu m_mapaBase amb la vostra MapaSolucio
     this->m_mapaBase = new MapaSolucio();
+
+//Poso aixo pels test que no estan ambla entrega
+#ifdef _WIN32
+    executaTests();
+#endif
 }
 
 // DO NOT TOUCH THIS

@@ -21,11 +21,11 @@ class GrafSolucio
 		void afegirAresta(int a, int b, double pes);
 
 		double m_factor = 1000000;   // multiplicador per arrodonir
-		std::pair<long, long> calcularKey(const Coordinate& c) const;
+		std::pair<long long, long long> calcularKey(const Coordinate& c) const;
 
 		std::vector<Coordinate> m_coords; // index-> coordenada
 		std::vector<std::vector<std::pair<int, double>>> m_adj; // index ->llista de (veí, pes)
-		std::map<std::pair<double, double>, int> m_index;    // coordenada arrodonida ->index
+		std::map<std::pair<long long, long long>, int> m_index;    // coordenada arrodonida ->index
 		int m_numArestes = 0;
 		
 };

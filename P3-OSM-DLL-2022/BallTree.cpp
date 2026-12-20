@@ -81,6 +81,11 @@ BallTree* BallTree::recContruccioArbre(const std::vector<Coordinate>& coordenade
 }
 
 Coordinate BallTree::calculatePivot(const std::vector<Coordinate>& coords) {
+
+    if (coords.size() == 1)
+    {
+        return coords[0];
+    }
     double x = 0.0f, y = 0.0f, z = 0.0f;
     for (Coordinate point : coords) {
         x += cos(Util::deg2Rad(point.lat)) * cos(Util::deg2Rad(point.lon));

@@ -290,6 +290,7 @@
     <ClCompile Include="BallTree.cpp" />
     <ClCompile Include="PuntDeInteresBotigaSolucio.cpp" />
     <ClCompile Include="PuntDeInteresRestaurantSolucio.cpp" />
+    <ClCompile Include="TestsPart2.cpp" />
     <ClCompile Include="Util.cpp" />
     <ClCompile Include="XML4OSMUtil.cpp" />
   </ItemGroup>
