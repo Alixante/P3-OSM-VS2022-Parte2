@@ -68,6 +68,7 @@ public:
     }
 
 
+
     BallTree* recContruccioArbre(const std::vector<Coordinate>& coordenades);
     Coordinate findFurthestCoord(const Coordinate c, const std::vector<Coordinate>& coords);
 
@@ -85,6 +86,9 @@ public:
 
     //Auxiliar
     bool vectorConteCoords(const std::vector<Coordinate>& coords, const Coordinate& c);
+    bool esFulla() { return (m_left == nullptr && m_left == nullptr); }
+    Coordinate trobarProper(const std::vector<Coordinate>& coords, const Coordinate& c);
+
 private:
     BallTree* m_root;
     BallTree* m_left;

@@ -53,7 +53,38 @@ void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
 
 Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
     // TODO: TASCA 3
-    return Q; // Fake!
+
+    double D1 = Util::DistanciaHaversine(m_pivot, targetQuery);
+    double D2 = Util::DistanciaHaversine(targetQuery, Q);
+
+    if (D1 - ball->getRadi() >= D2)
+    {
+        return Q;
+    }
+    if (ball->esFulla())
+    {
+        Q = trobarProper(ball->m_coordenades, targetQuery); //CONTINUAR POR AQUI______________________________________________
+        return Q;
+    }
+    else
+    {
+        double Da = Util::DistanciaHaversine(targetQuery, ball->m_left->m_pivot);
+        double Db = Util::DistanciaHaversine(targetQuery, ball->m_right->m_pivot);
+        if (Da < Db)
+        {
+            nodeMesProper(targetQuery, Q, ball->m_left);
+            nodeMesProper(targetQuery, Q, ball->m_right);
+
+        }
+        else
+        {
+            nodeMesProper(targetQuery, Q, ball->m_right);
+            nodeMesProper(targetQuery, Q, ball->m_left);
+            
+        }
+        return Q;
+    }
+
 }
 
 
@@ -97,6 +128,23 @@ bool BallTree::vectorConteCoords(const std::vector<Coordinate>& coords, const Co
         }
     }
     return false;
+}
+
+Coordinate BallTree::trobarProper(const std::vector<Coordinate>& coords, const Coordinate& c)
+{
+    if (coords.size() == 0) { return c; }
+    Coordinate result = coords[0];
+    double min = Util::DistanciaHaversine(coords[0], c);
+    for (int i = 1; i < coords.size(); i++)
+    {
+        double dist = Util::DistanciaHaversine(coords[i], c);
+        if (dist < min)
+        {
+            result = coords[i];
+            min = dist;
+        }
+    }
+    return result;
 }
 
 /*
