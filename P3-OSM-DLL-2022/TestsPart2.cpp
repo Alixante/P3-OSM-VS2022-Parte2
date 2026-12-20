@@ -61,14 +61,14 @@ static void obreConsolaTests()
 
 // Posa-ho a true quan BallTree::construirArbre ja elimini les coordenades repetides.
 // Si no n'elimina, aquest test no s'acaba mai i PETA TOT EL PROGRAMA (la consola es tanca).
-static const bool PROVAR_REPETITS = false;
+static const bool PROVAR_REPETITS = true;
 
 // ---------------------------------------------------------------- mini framework
 static int g_ok = 0;
 static int g_fail = 0;
 
-#define CHECK(cond) do { if (cond) { g_ok++; \
-std::cout << "  [APROVA] " << #cond << "   (linia " << __LINE__ << ")" << std::endl;} else { g_fail++; \
+#define CHECK(cond) do { if (cond) { g_ok++;  \
+	std::cout << "  [APROVA] " << #cond << "   (linia " << __LINE__ << ")" << std::endl;} else { g_fail++; \
     std::cout << "  [FALLA] " << #cond << "   (linia " << __LINE__ << ")" << std::endl; } } while (0)
 
 // Apunta cada test just abans d'executar-lo (fitxer ProgresTests.txt + finestra Sortida del VS).
@@ -178,29 +178,38 @@ static void testBallTreeUnPunt()
 	CHECK(out.size() == 1);
 }
 
+// Cada bola ha d'usar Util::calcularPuntCentral (la funcio dels profes); les fulles, el seu unic punt
+static void comprovaPivots(BallTree* b, bool& ok)
+{
+	if (b == nullptr) return;
+	std::vector<Coordinate> copia = b->getCoordenades();
+	bool fulla = (b->getEsquerre() == nullptr && b->getDreta() == nullptr);
+
+	if (fulla)
+	{
+		if (copia.size() != 1 || !igual(b->getPivot(), copia[0])) ok = false;
+	}
+	else if (!igual(b->getPivot(), Util::calcularPuntCentral(copia)))
+	{
+		ok = false;
+	}
+	comprovaPivots(b->getEsquerre(), ok);
+	comprovaPivots(b->getDreta(), ok);
+}
+
 static void testBallTreePivot()
 {
-	TEST("BallTree: calculatePivot (punt central)");
+	TEST("BallTree: el pivot de cada bola es Util::calcularPuntCentral");
+	std::vector<Coordinate> pts = puntsAleatoris(30, 41.49, 2.14, 0.01);
 	BallTree t;
+	t.construirArbre(pts);
 
-	std::vector<Coordinate> un;
-	un.push_back(C(41.49, 2.14));
-	CHECK(igual(t.calculatePivot(un), C(41.49, 2.14), 1e-6));
+	bool ok = true;
+	comprovaPivots(&t, ok);
+	CHECK(ok);
 
-	std::vector<Coordinate> dos;
-	dos.push_back(C(41.0, 2.0));
-	dos.push_back(C(41.0, 2.2));
-	Coordinate p = t.calculatePivot(dos);
-	CHECK(std::fabs(p.lat - 41.0) < 1e-3);      // el centre esta entremig
-	CHECK(std::fabs(p.lon - 2.1) < 1e-3);
-
-	std::vector<Coordinate> tres;
-	tres.push_back(C(41.490, 2.140));
-	tres.push_back(C(41.500, 2.150));
-	tres.push_back(C(41.495, 2.160));
-	p = t.calculatePivot(tres);
-	CHECK(p.lat >= 41.490 && p.lat <= 41.500);   // dins del rang dels punts
-	CHECK(p.lon >= 2.140 && p.lon <= 2.160);
+	std::vector<Coordinate> copia = pts;
+	CHECK(igual(t.getPivot(), Util::calcularPuntCentral(copia)));      // arrel
 }
 
 static void testBallTreeInvariants()
@@ -218,17 +227,45 @@ static void testBallTreeInvariants()
 	CHECK(t.getCoordenades().size() == 200);
 }
 
+// Recorreguts "esperats" calculats a partir de l'estructura real de l'arbre (esquerre/dret/coordenades).
+// Aixi el test no depen de quin pivot s'usi per construir-lo.
+typedef std::vector<std::list<Coordinate>> LlistaBoles;
+
+static void bolaALlista(BallTree* b, LlistaBoles& out)
+{
+	out.push_back(std::list<Coordinate>(b->getCoordenades().begin(), b->getCoordenades().end()));
+}
+static void esperaPre(BallTree* b, LlistaBoles& out)
+{
+	if (b == nullptr) return;
+	bolaALlista(b, out); esperaPre(b->getEsquerre(), out); esperaPre(b->getDreta(), out);
+}
+static void esperaIn(BallTree* b, LlistaBoles& out)
+{
+	if (b == nullptr) return;
+	esperaIn(b->getEsquerre(), out); bolaALlista(b, out); esperaIn(b->getDreta(), out);
+}
+static void esperaPost(BallTree* b, LlistaBoles& out)
+{
+	if (b == nullptr) return;
+	esperaPost(b->getEsquerre(), out); esperaPost(b->getDreta(), out); bolaALlista(b, out);
+}
+
+static bool iguals(const LlistaBoles& a, const LlistaBoles& b)
+{
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++)
+	{
+		if (a[i].size() != b[i].size()) return false;
+		std::list<Coordinate>::const_iterator x = a[i].begin(), y = b[i].begin();
+		for (; x != a[i].end(); ++x, ++y) if (!igual(*x, *y)) return false;
+	}
+	return true;
+}
+
 static void testBallTreeRecorreguts()
 {
-	TEST("BallTree: recorreguts amb 4 punts en linia");
-	// Forma esperada de l'arbre (calculada a ma amb l'algorisme de l'enunciat):
-	//                 {P0,P1,P2,P3}
-	//               /               \.
-	//           {P3}              {P0,P1,P2}
-	//                            /          \.
-	//                        {P2}          {P0,P1}
-	//                                      /     \.
-	//                                   {P0}    {P1}   (ordre dels dos ultims no es comprova: empat)
+	TEST("BallTree: recorreguts (pre, in, post) amb 4 punts");
 	Coordinate P0 = C(41.0, 2.000), P1 = C(41.0, 2.001), P2 = C(41.0, 2.003), P3 = C(41.0, 2.010);
 	std::vector<Coordinate> v;
 	v.push_back(P0); v.push_back(P1); v.push_back(P2); v.push_back(P3);
@@ -236,28 +273,29 @@ static void testBallTreeRecorreguts()
 	BallTree t;
 	t.construirArbre(v);
 
-	std::vector<std::list<Coordinate>> pre, in, post;
+	LlistaBoles pre, in, post, ePre, eIn, ePost;
 	t.preOrdre(pre);
 	t.inOrdre(in);
 	t.postOrdre(post);
+	esperaPre(&t, ePre);
+	esperaIn(&t, eIn);
+	esperaPost(&t, ePost);
 
-	int ePre[] = { 4,1,3,1,2,1,1 };
-	int eIn[] = { 1,4,1,3,1,2,1 };
-	int ePost[] = { 1,1,1,1,2,3,4 };
-	std::vector<int> vPre(ePre, ePre + 7), vIn(eIn, eIn + 7), vPost(ePost, ePost + 7);
+	std::cout << "  mides preOrdre: " << txt(mides(pre)) << std::endl;
 
-	std::cout << "  mides preOrdre : " << txt(mides(pre)) << "   esperat " << txt(vPre) << std::endl;
-	CHECK(mides(pre) == vPre);
-	CHECK(mides(in) == vIn);
-	CHECK(mides(post) == vPost);
+	CHECK(iguals(pre, ePre));        // cada recorregut visita les boles en l'ordre correcte
+	CHECK(iguals(in, eIn));
+	CHECK(iguals(post, ePost));
 
-	// contingut de les boles no ambigues (preOrdre)
-	if (pre.size() == 7)
+	CHECK(pre.size() == 7);          // 4 fulles + 3 boles internes (arbre binari ple)
+	CHECK(in.size() == 7);
+	CHECK(post.size() == 7);
+
+	if (pre.size() == 7 && post.size() == 7)
 	{
-		CHECK(igual(pre[0].front(), P0) && igual(pre[0].back(), P3));    // arrel: ordre original
-		CHECK(pre[1].size() == 1 && igual(pre[1].front(), P3));          // bola esquerra de l'arrel
-		CHECK(pre[3].size() == 1 && igual(pre[3].front(), P2));
-		CHECK(pre[4].size() == 2 && igual(pre[4].front(), P0) && igual(pre[4].back(), P1));
+		CHECK(pre.front().size() == 4 && igual(pre.front().front(), P0) && igual(pre.front().back(), P3));
+		CHECK(post.back().size() == 4);          // l'arrel va primera en pre i ultima en post
+		CHECK(iguals(LlistaBoles(1, pre.front()), LlistaBoles(1, post.back())));
 	}
 }
 

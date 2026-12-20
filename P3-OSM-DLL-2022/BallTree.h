@@ -69,7 +69,6 @@ public:
 
 
     BallTree* recContruccioArbre(const std::vector<Coordinate>& coordenades);
-    Coordinate calculatePivot(const std::vector<Coordinate>& coordenades);
     Coordinate findFurthestCoord(const Coordinate c, const std::vector<Coordinate>& coords);
 
     // Metodes a implementar
@@ -83,6 +82,9 @@ public:
     // Destructor
     ~BallTree() = default;
 
+
+    //Auxiliar
+    bool vectorConteCoords(const std::vector<Coordinate>& coords, const Coordinate& c);
 private:
     BallTree* m_root;
     BallTree* m_left;

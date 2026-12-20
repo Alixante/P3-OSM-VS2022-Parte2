@@ -2,6 +2,59 @@
 #include "pch.h"
 #include "BallTree.h"
 
+//Left -> ROot -> Right
+void BallTree::inOrdre(std::vector<std::list<Coordinate>>& out) {
+    if (m_left != nullptr)
+    {
+        m_left->inOrdre(out);
+    }
+    if (m_coordenades.size() != 0)
+    {
+        out.push_back(std::list<Coordinate>(m_coordenades.begin(), m_coordenades.end()));
+    }
+    if (m_right != nullptr)
+    {
+        m_right->inOrdre(out);
+    }
+}
+
+
+//Root -> Left _> Right
+void BallTree::preOrdre(std::vector<std::list<Coordinate>>& out) {
+    if (m_coordenades.size() != 0)
+    {
+        out.push_back(std::list<Coordinate>(m_coordenades.begin(), m_coordenades.end()));
+    }
+    if (m_left != nullptr)
+    {
+        m_left->preOrdre(out);
+    }
+    if (m_right != nullptr)
+    {
+        m_right->preOrdre(out);
+    }
+}
+
+//Left->Right->Root
+void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
+    if (m_left != nullptr)
+    {
+        m_left->postOrdre(out);
+    }
+    if (m_right != nullptr)
+    {
+        m_right->postOrdre(out);
+    }
+    if (m_coordenades.size() != 0)
+    {
+        out.push_back(std::list<Coordinate>(m_coordenades.begin(), m_coordenades.end()));
+    }
+}
+
+Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
+    // TODO: TASCA 3
+    return Q; // Fake!
+}
 
 
 void BallTree::construirArbre(const std::vector<Coordinate>& coordenades) {
@@ -9,10 +62,41 @@ void BallTree::construirArbre(const std::vector<Coordinate>& coordenades) {
     // TODO: Utilitza aquest metode per construir el teu BallTree
     // TODO: amb les coordenades que se us passen per parametre
 
-    if (coordenades.size() != 0)
+
+    //TODO ____________________
+    //OPTIMIZAR ESTO CON ALGUN MAP O SET
+    //___________________________
+
+
+    std::vector<Coordinate> vists;
+    std::vector<Coordinate> unics;
+
+    for (int i = 0; i < coordenades.size(); i++)
     {
-        recContruccioArbre(coordenades);
+        vists.push_back(coordenades[i]);
+        if (!vectorConteCoords(unics, coordenades[i]))
+        {
+            unics.push_back(coordenades[i]);
+        }
     }
+
+
+    if (unics.size() != 0)
+    {
+        recContruccioArbre(unics);
+    }
+}
+
+bool BallTree::vectorConteCoords(const std::vector<Coordinate>& coords, const Coordinate& c)
+{
+    for (int i = 0; i < coords.size(); i++)
+    {
+        if (coords[i].lat == c.lat && coords[i].lon == c.lon)
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 /*
@@ -50,7 +134,7 @@ BallTree* BallTree::recContruccioArbre(const std::vector<Coordinate>& coordenade
     }
     else
     {
-        Coordinate C = calculatePivot(coordenades);
+        Coordinate C = Util::calcularPuntCentral(m_coordenades);
         Coordinate A = findFurthestCoord(C, coordenades);
         Coordinate B = findFurthestCoord(A, coordenades);
 
@@ -80,28 +164,6 @@ BallTree* BallTree::recContruccioArbre(const std::vector<Coordinate>& coordenade
     }
 }
 
-Coordinate BallTree::calculatePivot(const std::vector<Coordinate>& coords) {
-
-    if (coords.size() == 1)
-    {
-        return coords[0];
-    }
-    double x = 0.0f, y = 0.0f, z = 0.0f;
-    for (Coordinate point : coords) {
-        x += cos(Util::deg2Rad(point.lat)) * cos(Util::deg2Rad(point.lon));
-        y += cos(Util::deg2Rad(point.lat)) * sin(Util::deg2Rad(point.lon));
-        z += sin(Util::deg2Rad(point.lon));
-    }
-
-    x = x / coords.size();
-    y = y / coords.size();
-    z = z / coords.size();
-
-    double lat = Util::rad2Deg(atan2(y, z));
-    double lon = Util::rad2Deg(atan2(z, sqrt(x * x + y * y)));
-
-    return Coordinate{ lat, lon };
-}
 
 Coordinate BallTree::findFurthestCoord(const Coordinate c, const std::vector<Coordinate>& coords)
 {
@@ -120,22 +182,6 @@ Coordinate BallTree::findFurthestCoord(const Coordinate c, const std::vector<Coo
 }
 
 
-
-void BallTree::inOrdre(std::vector<std::list<Coordinate>>& out) {
-    // TODO: TASCA 2
-}
-void BallTree::preOrdre(std::vector<std::list<Coordinate>>& out) {
-    // TODO: TASCA 2
-}
-
-void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
-    // TODO: TASCA 2
-}
-
-Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
-    // TODO: TASCA 3
-    return Q; // Fake!
-}
 
 
 
