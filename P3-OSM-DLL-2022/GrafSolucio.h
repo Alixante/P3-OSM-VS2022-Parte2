@@ -4,10 +4,18 @@
 #include "Util.h" //Per la distancia ponderada
 #include "CamiSolucio.h"
 #include <map>
+#include <limits>
+
+using namespace std;
 
 class GrafSolucio
 {
+	
 	public: 
+
+		void dijkstra(size_t node, std::vector<double>& dist);
+		size_t minDistance(vector<double>& dist, vector<bool>& visitat);
+
 		void construeixGraf(const std::vector<CamiSolucio*>& camins, double metresAprox = 0.1);
 		
 		int getNumNodes() const { return (int)m_coords.size(); }
@@ -27,5 +35,7 @@ class GrafSolucio
 		std::vector<std::vector<std::pair<int, double>>> m_adj; // index ->llista de (veí, pes)
 		std::map<std::pair<long long, long long>, int> m_index;    // coordenada arrodonida ->index
 		int m_numArestes = 0;
-		
+		int m_numNodes = 0;
+		const int DISTMAX = 999999999999;
+
 };
