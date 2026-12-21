@@ -54,6 +54,16 @@ void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
 Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
     // TODO: TASCA 3
 
+    BallTree* inici = ball;
+    if (ball == nullptr) 
+    {
+        inici = this;
+    }
+    return recNodeMesProper(targetQuery, Q, inici);
+}
+
+Coordinate BallTree::recNodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball)
+{
     if (ball == nullptr) {
         return Q;
     }
@@ -64,14 +74,16 @@ Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTr
     {
         return Q;
     }
-    if (ball->esFulla())
+    if (ball->getEsquerre() == nullptr && ball->getDreta() == nullptr) //ball->esFulla()
     {
-        //Q = trobarProper(ball->m_coordenades, targetQuery); //CONTINUAR POR AQUI______________________________________________
-        Coordinate aux = trobarProper(ball->m_coordenades, targetQuery);
-        double distCandidat = Util::DistanciaHaversine(targetQuery, aux);
-        if (distCandidat < D2)
-        {
-            Q = aux;
+        if (!ball->m_coordenades.empty()) {
+            //Q = trobarProper(ball->m_coordenades, targetQuery); //CONTINUAR POR AQUI______________________________________________
+            Coordinate aux = trobarProper(ball->m_coordenades, targetQuery);
+            double distCandidat = Util::DistanciaHaversine(targetQuery, aux);
+            if ((Q.lat == 0.0000000 && Q.lon == 0.0000000) || (distCandidat < D2))
+            {
+                Q = aux;
+            }
         }
         return Q;
     }
@@ -103,7 +115,63 @@ Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTr
         }
         return Q;
     }
+}
 
+
+//Backup de nodeMesProper
+Coordinate BallTree::nodeMesProper2(Coordinate targetQuery, Coordinate& Q, BallTree* ball)
+{
+    if (ball == nullptr) {
+        return Q;
+    }
+    double D1 = Util::DistanciaHaversine(ball->m_pivot, targetQuery);
+    double D2 = Util::DistanciaHaversine(targetQuery, Q);
+
+    if (D1 - ball->getRadi() >= D2)
+    {
+        return Q;
+    }
+    if (ball->getEsquerre() == nullptr && ball->getDreta() == nullptr) //ball->esFulla()
+    {
+        if (!ball->m_coordenades.empty()) {
+            //Q = trobarProper(ball->m_coordenades, targetQuery); //CONTINUAR POR AQUI______________________________________________
+            Coordinate aux = trobarProper(ball->m_coordenades, targetQuery);
+            double distCandidat = Util::DistanciaHaversine(targetQuery, aux);
+            if ((Q.lat == 0.0000000 && Q.lon == 0.0000000) || (distCandidat < D2))
+            {
+                Q = aux;
+            }
+        }
+        return Q;
+    }
+    else
+    {
+        if (ball->m_left != nullptr && ball->m_right != nullptr)
+        {
+            double Da = Util::DistanciaHaversine(targetQuery, ball->m_left->m_pivot);
+            double Db = Util::DistanciaHaversine(targetQuery, ball->m_right->m_pivot);
+            if (Da < Db)
+            {
+                ball->nodeMesProper(targetQuery, Q, ball->m_left);
+                ball->nodeMesProper(targetQuery, Q, ball->m_right);
+
+            }
+            else
+            {
+                ball->nodeMesProper(targetQuery, Q, ball->m_right);
+                ball->nodeMesProper(targetQuery, Q, ball->m_left);
+            }
+        }
+        else if (ball->m_left != nullptr)
+        {
+            ball->nodeMesProper(targetQuery, Q, ball->m_left);
+        }
+        else if (ball->m_right != nullptr)
+        {
+            ball->nodeMesProper(targetQuery, Q, ball->m_right);
+        }
+        return Q;
+    }
 }
 
 

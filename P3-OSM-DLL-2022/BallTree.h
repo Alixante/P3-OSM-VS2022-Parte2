@@ -78,6 +78,9 @@ public:
     void preOrdre(std::vector<std::list<Coordinate>>& out);
     void postOrdre(std::vector<std::list<Coordinate>>& out);
     Coordinate nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball);
+    Coordinate recNodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball);
+
+    Coordinate nodeMesProper2(Coordinate targetQuery, Coordinate& Q, BallTree* ball);
 
 
     // Destructor
@@ -88,6 +91,8 @@ public:
     bool vectorConteCoords(const std::vector<Coordinate>& coords, const Coordinate& c);
     bool esFulla() { return (m_left == nullptr && m_left == nullptr); } // Potser afegir  && m_root != nullptr, pero no van els tests amb allo
     Coordinate trobarProper(const std::vector<Coordinate>& coords, const Coordinate& c);
+
+
 
 private:
     BallTree* m_root;

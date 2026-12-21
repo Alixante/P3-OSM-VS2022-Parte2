@@ -1,3 +1,8 @@
+
+
+
+Icono de CPP
+TestsPart2 - v2
 // TestsPart2.cpp - Tests simples de la Part 2 (BallTree, Graf, cami mes curt)
 //
 // COM S'USA (dins el propi programa, sense projecte apart):
@@ -240,6 +245,16 @@ static std::string txtCami(const std::vector<Coordinate>& v)
 	std::string s;
 	for (size_t i = 0; i < v.size(); i++) s += (i ? " -> " : "") + aText(v[i]);
 	return s;
+}
+
+static double longitudCami(const std::vector<Coordinate>& v)
+{
+	double total = 0.0;
+	for (size_t i = 1; i < v.size(); i++)
+	{
+		total += Util::DistanciaHaversine(v[i - 1], v[i]);
+	}
+	return total;
 }
 
 // ================================================================ BALLTREE
@@ -491,6 +506,144 @@ static void testNodeMesProper()
 	u.construirArbre(un);
 	Q = C(0.0, 0.0);
 	CHECK_COORD(u.nodeMesProper(C(41.5, 2.2), Q, &u), C(41.49, 2.14));
+}
+
+static void testNodeMesProperGranVolumIEscales()
+{
+	TEST("BallTree: nodeMesProper gran volum (500 punts) i escales europees");
+	// 1) 500 punts aleatoris amb 250 consultes (algunes molt lluny)
+	std::vector<Coordinate> pts = puntsAleatoris(500, 41.30, 2.00, 0.25);
+	BallTree t;
+	t.construirArbre(pts);
+
+	std::vector<Coordinate> consultes = puntsAleatoris(250, 41.20, 1.90, 0.45);
+	int errors = 0;
+	std::string detall;
+	for (size_t i = 0; i < consultes.size(); i++)
+	{
+		double millor = 1e18;
+		Coordinate millorC = pts[0];
+		for (size_t j = 0; j < pts.size(); j++)
+		{
+			double d = Util::DistanciaHaversine(consultes[i], pts[j]);
+			if (d < millor) { millor = d; millorC = pts[j]; }
+		}
+
+		Coordinate Q = C(0.0, 0.0);
+		Coordinate r = t.nodeMesProper(consultes[i], Q, &t);
+		double dr = Util::DistanciaHaversine(consultes[i], r);
+
+		bool esDelArbre = false;
+		for (size_t j = 0; j < pts.size(); j++) if (igual(r, pts[j])) esDelArbre = true;
+		bool qOk = igual(r, Q);
+
+		if (!esDelArbre || std::fabs(dr - millor) > 1e-6 || !qOk)
+		{
+			if (errors == 0)
+			{
+				detall = "consulta " + std::to_string(i) + " " + aText(consultes[i]) + ": esperat "
+					+ aText(millorC) + " (" + aText(millor) + " km), obtingut " + aText(r)
+					+ " (" + aText(dr) + " km)";
+			}
+			errors++;
+		}
+	}
+	std::cout << "  (info) " << consultes.size() << " consultes sobre " << pts.size() << " punts" << std::endl;
+	g_detall = detall;
+	CHECK_INT(errors, 0);
+
+	// 2) Escala europea (estil Caronte: Barcelona, Girona, Paris, Roma)
+	std::vector<Coordinate> eu;
+	Coordinate bcn = C(41.4501930, 2.2448922);
+	Coordinate gir = C(41.9674134, 2.8212290);
+	Coordinate rom = C(41.9023349, 12.5138592);
+	Coordinate par = C(48.8615587, 2.2891173);
+	eu.push_back(bcn); eu.push_back(gir); eu.push_back(rom); eu.push_back(par);
+
+	BallTree tEu;
+	tEu.construirArbre(eu);
+
+	std::vector<std::pair<Coordinate, Coordinate>> casosEu;
+	casosEu.push_back(std::make_pair(C(41.5460159, 2.1196473), bcn)); // Bar Cantonada -> BCN
+	casosEu.push_back(std::make_pair(C(41.9800000, 2.8300000), gir)); // prop de Girona
+	casosEu.push_back(std::make_pair(C(48.8617122, 2.2893496), par)); // Artwork Femme -> Paris
+	casosEu.push_back(std::make_pair(C(41.8900000, 12.4900000), rom)); // prop de Roma
+	casosEu.push_back(std::make_pair(C(0.0, 0.0), bcn));              // consulta des de (0,0)
+
+	for (size_t i = 0; i < casosEu.size(); i++)
+	{
+		Coordinate Q = C(0.0, 0.0);
+		Coordinate r = tEu.nodeMesProper(casosEu[i].first, Q, &tEu);
+		g_detall = "consulta europea " + aText(casosEu[i].first);
+		CHECK_COORD(r, casosEu[i].second);
+		CHECK_COORD(Q, casosEu[i].second);
+	}
+}
+
+static void testNodeMesProperCasosLimit()
+{
+	TEST("BallTree: nodeMesProper casos limit (colineals, simetria, 2 punts, Q pre-omplerta, nullptr)");
+
+	// 1) Punts colineals (mateixa latitud)
+	std::vector<Coordinate> col;
+	for (int i = 0; i < 15; i++) col.push_back(C(41.4900, 2.1000 + i * 0.0050));
+	BallTree tCol;
+	tCol.construirArbre(col);
+
+	Coordinate Q = C(0.0, 0.0);
+	CHECK_COORD(tCol.nodeMesProper(C(41.4900, 2.0900), Q, &tCol), col.front());
+	Q = C(0.0, 0.0);
+	CHECK_COORD(tCol.nodeMesProper(C(41.4900, 2.2000), Q, &tCol), col.back());
+	Q = C(0.0, 0.0);
+	CHECK_COORD(tCol.nodeMesProper(C(41.4902, 2.1351), Q, &tCol), col[7]); // 2.1350
+
+	// 2) Punts equidistants (creu simetrica al voltant del centre)
+	std::vector<Coordinate> creu;
+	creu.push_back(C(41.5000, 2.1400));
+	creu.push_back(C(41.4800, 2.1400));
+	creu.push_back(C(41.4900, 2.1500));
+	creu.push_back(C(41.4900, 2.1300));
+	BallTree tCreu;
+	tCreu.construirArbre(creu);
+
+	Coordinate centre = C(41.4900, 2.1400);
+	Q = C(0.0, 0.0);
+	Coordinate rCreu = tCreu.nodeMesProper(centre, Q, &tCreu);
+	double dMin = 1e18;
+	for (size_t i = 0; i < creu.size(); i++)
+	{
+		double d = Util::DistanciaHaversine(centre, creu[i]);
+		if (d < dMin) dMin = d;
+	}
+	CHECK_NEAR(Util::DistanciaHaversine(centre, rCreu), dMin, 1e-6);
+
+	// 3) Arbre de 2 punts (minima divisio)
+	std::vector<Coordinate> dos;
+	dos.push_back(C(41.4900, 2.1400));
+	dos.push_back(C(41.4910, 2.1410));
+	BallTree tDos;
+	tDos.construirArbre(dos);
+	Q = C(0.0, 0.0);
+	CHECK_COORD(tDos.nodeMesProper(C(41.4901, 2.1401), Q, &tDos), dos[0]);
+	Q = C(0.0, 0.0);
+	CHECK_COORD(tDos.nodeMesProper(C(41.4909, 2.1409), Q, &tDos), dos[1]);
+
+	// 4) Q pre-omplerta amb un punt llunya i amb un punt mes proper
+	Coordinate query = dos[0];
+	Coordinate qLluny = C(45.0, 5.0);
+	Coordinate r1 = tDos.nodeMesProper(query, qLluny, &tDos);
+	CHECK_COORD(r1, dos[0]);
+	CHECK_COORD(qLluny, dos[0]);
+
+	Coordinate qExacta = dos[0];
+	Coordinate r2 = tDos.nodeMesProper(query, qExacta, &tDos);
+	CHECK_COORD(r2, dos[0]);
+	CHECK_COORD(qExacta, dos[0]);
+
+	// 5) Punter nul: no ha de petar i retorna Q
+	Coordinate qNull = C(41.1234, 2.5678);
+	Coordinate rNull = tDos.nodeMesProper(query, qNull, nullptr);
+	CHECK_COORD(rNull, C(41.1234, 2.5678));
 }
 
 // Aquest test va l'ultim: si no s'eliminen els repetits la recursio no s'acaba i el programa peta
@@ -782,6 +935,157 @@ static void testCamiMesCurt()
 	CHECK_BOOL(altra != nullptr, true);
 }
 
+static void testCamiMesCurtXarxaComplexa()
+{
+	TEST("MapaSolucio: buscaCamiMesCurt xarxa amb cicles, carrerons sense sortida i rutes alternatives");
+	// Graella 3x3 (n1..n9) + node n10 (carrer sense sortida des de n5)
+	//   n1 -- n2 -- n3
+	//   |     |     |
+	//   n4 -- n5 -- n6
+	//   |     |     |
+	//   n7 -- n8 -- n9
+	//         |
+	//        n10 (cul-de-sac)
+	// Desviament molt llarg per fora: n1 -- n11 -- n9
+	Coordinate n[12];
+	n[1] = C(41.4920, 2.1400); n[2] = C(41.4920, 2.1410); n[3] = C(41.4920, 2.1420);
+	n[4] = C(41.4910, 2.1400); n[5] = C(41.4910, 2.1410); n[6] = C(41.4910, 2.1420);
+	n[7] = C(41.4900, 2.1400); n[8] = C(41.4900, 2.1410); n[9] = C(41.4900, 2.1420);
+	n[10] = C(41.4915, 2.1415); // carrer sense sortida des de n5
+	n[11] = C(41.4990, 2.1490); // ruta exterior molt mes llarga
+
+	std::vector<XmlElement> xml;
+	for (int i = 1; i <= 11; i++) xml.push_back(mkNode(std::to_string(i), n[i].lat, n[i].lon));
+
+	xml.push_back(mkNode("100", 41.49205, 2.13995, tagsPdi("Inici")));
+	xml.push_back(mkNode("101", 41.48995, 2.14205, tagsPdi("Desti")));
+	xml.push_back(mkNode("102", 41.49152, 2.14152, tagsPdi("CulDeSac")));
+
+	// Arestes horitzontals
+	xml.push_back(mkWay("201", refs("1", "2"))); xml.push_back(mkWay("202", refs("2", "3")));
+	xml.push_back(mkWay("203", refs("4", "5"))); xml.push_back(mkWay("204", refs("5", "6")));
+	xml.push_back(mkWay("205", refs("7", "8"))); xml.push_back(mkWay("206", refs("8", "9")));
+	// Arestes verticals
+	xml.push_back(mkWay("207", refs("1", "4"))); xml.push_back(mkWay("208", refs("4", "7")));
+	xml.push_back(mkWay("209", refs("2", "5"))); xml.push_back(mkWay("210", refs("5", "8")));
+	xml.push_back(mkWay("211", refs("3", "6"))); xml.push_back(mkWay("212", refs("6", "9")));
+	// Cul-de-sac i ruta llarga
+	xml.push_back(mkWay("213", refs("5", "10")));
+	xml.push_back(mkWay("214", refs("1", "11")));
+	xml.push_back(mkWay("215", refs("11", "9")));
+
+	MapaSolucio m;
+	m.parsejaXmlElements(xml);
+	std::vector<PuntDeInteresBase*> pdis;
+	m.getPdis(pdis);
+	PuntDeInteresBase* pI = trobaPdi(pdis, "Inici");
+	PuntDeInteresBase* pD = trobaPdi(pdis, "Desti");
+	PuntDeInteresBase* pC = trobaPdi(pdis, "CulDeSac");
+	CHECK_BOOL(pI != nullptr && pD != nullptr && pC != nullptr, true);
+	if (!pI || !pD || !pC) return;
+
+	// Inici (n1) -> Desti (n9): distancia minima = 4 trams de graella, sense passar per n11 ni n10
+	CamiBase* c1 = m.buscaCamiMesCurt(pI, pD);
+	CHECK_BOOL(c1 != nullptr, true);
+	if (c1 != nullptr)
+	{
+		std::vector<Coordinate> cs = c1->getCamiCoords();
+		CHECK_BOOL(posicio(cs, n[1]) != -1 && posicio(cs, n[9]) != -1, true);
+		CHECK_BOOL(posicio(cs, n[11]) == -1, true);
+		CHECK_BOOL(posicio(cs, n[10]) == -1, true);
+
+		double distEsperada =
+			Util::DistanciaHaversine(n[1], n[2]) + Util::DistanciaHaversine(n[2], n[3]) +
+			Util::DistanciaHaversine(n[3], n[6]) + Util::DistanciaHaversine(n[6], n[9]);
+		g_detall = "cami obtingut: " + txtCami(cs);
+		CHECK_NEAR(longitudCami(cs), distEsperada, 1e-4);
+	}
+
+	// Desti (n9) -> CulDeSac (n10): ha de passar per n5 i acabar a n10
+	CamiBase* c2 = m.buscaCamiMesCurt(pD, pC);
+	CHECK_BOOL(c2 != nullptr, true);
+	if (c2 != nullptr)
+	{
+		std::vector<Coordinate> cs = c2->getCamiCoords();
+		int p9 = posicio(cs, n[9]), p5 = posicio(cs, n[5]), p10 = posicio(cs, n[10]);
+		CHECK_BOOL(p9 != -1 && p5 != -1 && p10 != -1, true);
+		CHECK_BOOL(p9 < p5 && p5 < p10, true);
+	}
+}
+
+static void testCamiMesCurtCasosLimit()
+{
+	TEST("MapaSolucio: buscaCamiMesCurt casos limit (cadena llarga, mateix node, nullptr, illes)");
+	// Cadena lineal de 15 nodes en un sol way
+	std::vector<XmlElement> xml;
+	std::vector<std::string> refCadena;
+	std::vector<Coordinate> coordsCadena;
+	for (int i = 0; i < 15; i++)
+	{
+		Coordinate pt = C(41.4900, 2.1000 + i * 0.0010);
+		coordsCadena.push_back(pt);
+		std::string id = std::to_string(i + 1);
+		xml.push_back(mkNode(id, pt.lat, pt.lon));
+		refCadena.push_back(id);
+	}
+	xml.push_back(mkWay("500", refCadena));
+
+	// Segona illa desconnectada
+	xml.push_back(mkNode("50", 41.5500, 2.2000));
+	xml.push_back(mkNode("51", 41.5500, 2.2010));
+	xml.push_back(mkWay("501", refs("50", "51")));
+
+	// POIs: Start i StartBis a prop del node 1; End a prop del node 15; Illa a prop del node 50
+	xml.push_back(mkNode("600", 41.49001, 2.10001, tagsPdi("Start")));
+	xml.push_back(mkNode("601", 41.49002, 2.09999, tagsPdi("StartBis")));
+	xml.push_back(mkNode("602", 41.49001, 2.11401, tagsPdi("End")));
+	xml.push_back(mkNode("603", 41.55001, 2.20001, tagsPdi("Illa")));
+
+	MapaSolucio m;
+	m.parsejaXmlElements(xml);
+	std::vector<PuntDeInteresBase*> pdis;
+	m.getPdis(pdis);
+	PuntDeInteresBase* pStart = trobaPdi(pdis, "Start");
+	PuntDeInteresBase* pStartBis = trobaPdi(pdis, "StartBis");
+	PuntDeInteresBase* pEnd = trobaPdi(pdis, "End");
+	PuntDeInteresBase* pIlla = trobaPdi(pdis, "Illa");
+	CHECK_BOOL(pStart && pStartBis && pEnd && pIlla, true);
+	if (!pStart || !pStartBis || !pEnd || !pIlla) return;
+
+	// 1) Cadena de 15 nodes en ordre (Start -> End)
+	CamiBase* camiCadena = m.buscaCamiMesCurt(pStart, pEnd);
+	CHECK_BOOL(camiCadena != nullptr, true);
+	if (camiCadena != nullptr)
+	{
+		std::vector<Coordinate> cs = camiCadena->getCamiCoords();
+		bool ordreOk = true;
+		int prevPos = -1;
+		for (size_t i = 0; i < coordsCadena.size(); i++)
+		{
+			int p = posicio(cs, coordsCadena[i]);
+			if (p == -1 || p <= prevPos) { ordreOk = false; break; }
+			prevPos = p;
+		}
+		g_detall = "cami cadena: " + txtCami(cs);
+		CHECK_BOOL(ordreOk, true);
+	}
+
+	// 2) Dos POIs diferents que apunten al mateix node-cami (no ha de petar)
+	CamiBase* mateixNode = m.buscaCamiMesCurt(pStart, pStartBis);
+	std::cout << "  (info) mateix node -> " << (mateixNode ? "cami amb " + std::to_string(mateixNode->getCamiCoords().size()) + " coordenades" : std::string("nullptr")) << std::endl;
+
+	// 3) Illa desconnectada (no ha de petar)
+	CamiBase* illa = m.buscaCamiMesCurt(pStart, pIlla);
+	std::cout << "  (info) illa desconnectada -> " << (illa ? "cami amb " + std::to_string(illa->getCamiCoords().size()) + " coordenades" : std::string("nullptr")) << std::endl;
+
+	// 4) Punters nuls (no ha de petar)
+	CamiBase* n1 = m.buscaCamiMesCurt(nullptr, pEnd);
+	CamiBase* n2 = m.buscaCamiMesCurt(pStart, nullptr);
+	CamiBase* n3 = m.buscaCamiMesCurt(nullptr, nullptr);
+	(void)n1; (void)n2; (void)n3;
+	CHECK(true);
+}
+
 // ================================================================ executaTests
 static int executaTestsInterns()
 {
@@ -795,12 +1099,16 @@ static int executaTestsInterns()
 	testBallTreeInvariants();
 	testBallTreeRecorreguts();
 	testNodeMesProper();
+	testNodeMesProperGranVolumIEscales();
+	testNodeMesProperCasosLimit();
 
 	testGrafComparteixNodes();
 	testGrafMargeError();
 	testGrafReconstruir();
 
 	testCamiMesCurt();
+	testCamiMesCurtXarxaComplexa();
+	testCamiMesCurtCasosLimit();
 
 	if (PROVAR_REPETITS)
 	{
