@@ -54,6 +54,9 @@ void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
 Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
     // TODO: TASCA 3
 
+    if (ball == nullptr) {
+        return Q;
+    }
     double D1 = Util::DistanciaHaversine(ball->m_pivot, targetQuery);
     double D2 = Util::DistanciaHaversine(targetQuery, Q);
 
@@ -63,24 +66,40 @@ Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTr
     }
     if (ball->esFulla())
     {
-        Q = trobarProper(ball->m_coordenades, targetQuery); //CONTINUAR POR AQUI______________________________________________
+        //Q = trobarProper(ball->m_coordenades, targetQuery); //CONTINUAR POR AQUI______________________________________________
+        Coordinate aux = trobarProper(ball->m_coordenades, targetQuery);
+        double distCandidat = Util::DistanciaHaversine(targetQuery, aux);
+        if (distCandidat < D2)
+        {
+            Q = aux;
+        }
         return Q;
     }
     else
     {
-        double Da = Util::DistanciaHaversine(targetQuery, ball->m_left->m_pivot);
-        double Db = Util::DistanciaHaversine(targetQuery, ball->m_right->m_pivot);
-        if (Da < Db)
+        if (ball->m_left != nullptr && ball->m_right != nullptr)
         {
-            nodeMesProper(targetQuery, Q, ball->m_left);
-            nodeMesProper(targetQuery, Q, ball->m_right);
+            double Da = Util::DistanciaHaversine(targetQuery, ball->m_left->m_pivot);
+            double Db = Util::DistanciaHaversine(targetQuery, ball->m_right->m_pivot);
+            if (Da < Db)
+            {
+                nodeMesProper(targetQuery, Q, ball->m_left);
+                nodeMesProper(targetQuery, Q, ball->m_right);
 
+            }
+            else
+            {
+                nodeMesProper(targetQuery, Q, ball->m_right);
+                nodeMesProper(targetQuery, Q, ball->m_left);
+            }
         }
-        else
+        else if (ball->m_left != nullptr)
+        {
+            nodeMesProper(targetQuery, Q, ball->m_left);
+        }
+        else if (ball->m_right != nullptr)
         {
             nodeMesProper(targetQuery, Q, ball->m_right);
-            nodeMesProper(targetQuery, Q, ball->m_left);
-            
         }
         return Q;
     }
@@ -132,7 +151,7 @@ bool BallTree::vectorConteCoords(const std::vector<Coordinate>& coords, const Co
 
 Coordinate BallTree::trobarProper(const std::vector<Coordinate>& coords, const Coordinate& c)
 {
-    if (coords.size() == 0) { return c; }
+    if (coords.empty()) { return c; }
     Coordinate result = coords[0];
     double min = Util::DistanciaHaversine(coords[0], c);
     for (int i = 1; i < coords.size(); i++)

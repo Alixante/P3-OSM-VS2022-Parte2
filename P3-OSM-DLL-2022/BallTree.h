@@ -86,7 +86,7 @@ public:
 
     //Auxiliar
     bool vectorConteCoords(const std::vector<Coordinate>& coords, const Coordinate& c);
-    bool esFulla() { return (m_left == nullptr && m_left == nullptr); }
+    bool esFulla() { return (m_left == nullptr && m_left == nullptr); } // Potser afegir  && m_root != nullptr, pero no van els tests amb allo
     Coordinate trobarProper(const std::vector<Coordinate>& coords, const Coordinate& c);
 
 private:
