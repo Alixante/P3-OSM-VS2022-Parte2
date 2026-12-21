@@ -54,7 +54,7 @@ void BallTree::postOrdre(std::vector<std::list<Coordinate>>& out) {
 Coordinate BallTree::nodeMesProper(Coordinate targetQuery, Coordinate& Q, BallTree* ball) {
     // TODO: TASCA 3
 
-    double D1 = Util::DistanciaHaversine(m_pivot, targetQuery);
+    double D1 = Util::DistanciaHaversine(ball->m_pivot, targetQuery);
     double D2 = Util::DistanciaHaversine(targetQuery, Q);
 
     if (D1 - ball->getRadi() >= D2)

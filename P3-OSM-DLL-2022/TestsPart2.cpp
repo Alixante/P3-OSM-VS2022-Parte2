@@ -16,6 +16,13 @@
 //
 // Supòsits que potser no coincideixen amb els teus: les fulles també surten als
 // recorreguts (preOrdre/inOrdre/postOrdre) i el camí va de "desde" cap a "a".
+//
+// FORMAT DE LA SORTIDA
+//   [APROVA] expressio == valor esperat          (la comprovacio ha anat be)
+//   [FALLA]  expressio
+//       esperat : ...                            (el que hauria de sortir)
+//       obtingut: ...                            (el que ha sortit realment)
+//       detall  : ...                            (informacio extra, si n'hi ha)
 
 #include "pch.h"   // ha de ser el primer include i fora de qualsevol #if (capçalera precompilada)
 
@@ -67,9 +74,75 @@ static const bool PROVAR_REPETITS = true;
 static int g_ok = 0;
 static int g_fail = 0;
 
-#define CHECK(cond) do { if (cond) { g_ok++;  \
-	std::cout << "  [APROVA] " << #cond << "   (linia " << __LINE__ << ")" << std::endl;} else { g_fail++; \
-    std::cout << "  [FALLA] " << #cond << "   (linia " << __LINE__ << ")" << std::endl; } } while (0)
+// Text extra opcional: si el proper CHECK falla, s'imprimeix com a "detall". Es buida despres de cada CHECK.
+static std::string g_detall;
+
+// Passar valors a text (per mostrar esperat / obtingut)
+static std::string aText(long long v) { return std::to_string(v); }
+static std::string aText(bool b) { return b ? "true" : "false"; }
+static std::string aText(double d)
+{
+	std::ostringstream os;
+	os << std::setprecision(12) << d;
+	return os.str();
+}
+static std::string aText(const Coordinate& c)
+{
+	std::ostringstream os;
+	os << std::setprecision(10) << "(" << c.lat << ", " << c.lon << ")";
+	return os.str();
+}
+
+static void mostraAprova(const std::string& expr, int linia, const std::string& valor)
+{
+	g_ok++;
+	std::cout << "  [APROVA] " << expr;
+	if (!valor.empty()) std::cout << " == " << valor;
+	std::cout << "   (linia " << linia << ")" << std::endl;
+	g_detall.clear();
+}
+
+static void mostraFalla(const std::string& expr, int linia, const std::string& esperat, const std::string& obtingut)
+{
+	g_fail++;
+	std::cout << "  [FALLA] " << expr << "   (linia " << linia << ")" << std::endl;
+	if (!esperat.empty() || !obtingut.empty())
+	{
+		std::cout << "      esperat : " << esperat << std::endl;
+		std::cout << "      obtingut: " << obtingut << std::endl;
+	}
+	if (!g_detall.empty()) std::cout << "      detall  : " << g_detall << std::endl;
+	g_detall.clear();
+}
+
+// Comprovacio simple (nomes diu si va be o no)
+#define CHECK(cond) do { if (cond) mostraAprova(#cond, __LINE__, ""); \
+	else mostraFalla(#cond, __LINE__, "", ""); } while (0)
+
+// Enters (obtingut, esperat)
+#define CHECK_INT(obt, esp) do { long long _o = (long long)(obt), _e = (long long)(esp); \
+	if (_o == _e) mostraAprova(#obt, __LINE__, aText(_e)); \
+	else mostraFalla(#obt, __LINE__, aText(_e), aText(_o)); } while (0)
+
+// Booleans (obtingut, esperat)
+#define CHECK_BOOL(obt, esp) do { bool _o = (obt), _e = (esp); \
+	if (_o == _e) mostraAprova(#obt, __LINE__, aText(_e)); \
+	else mostraFalla(#obt, __LINE__, aText(_e), aText(_o)); } while (0)
+
+// Decimals amb tolerancia (obtingut, esperat, eps)
+#define CHECK_NEAR(obt, esp, eps) do { double _o = (obt), _e = (esp); \
+	if (std::fabs(_o - _e) <= (eps)) mostraAprova(#obt, __LINE__, aText(_e)); \
+	else mostraFalla(#obt, __LINE__, aText(_e), aText(_o)); } while (0)
+
+// Coordenades (obtingut, esperat)
+#define CHECK_COORD(obt, esp) do { Coordinate _o = (obt), _e = (esp); \
+	if (igual(_o, _e)) mostraAprova(#obt, __LINE__, aText(_e)); \
+	else mostraFalla(#obt, __LINE__, aText(_e), aText(_o)); } while (0)
+
+// Recorreguts d'arbre: llista de boles (obtingut, esperat)
+#define CHECK_LLISTA(obt, esp) do { LlistaBoles _o = (obt), _e = (esp); \
+	if (iguals(_o, _e)) mostraAprova(#obt, __LINE__, "mides " + txt(mides(_o))); \
+	else mostraFalla(#obt, __LINE__, aTextBoles(_e), aTextBoles(_o)); } while (0)
 
 // Apunta cada test just abans d'executar-lo (fitxer ProgresTests.txt + finestra Sortida del VS).
 // Si el programa peta, l'ultima linia es el test culpable.
@@ -128,16 +201,69 @@ static std::string txt(const std::vector<int>& v)
 	return s + "]";
 }
 
+// Llista de boles (resultat dels recorreguts)
+typedef std::vector<std::list<Coordinate>> LlistaBoles;
+
+static bool iguals(const LlistaBoles& a, const LlistaBoles& b)
+{
+	if (a.size() != b.size()) return false;
+	for (size_t i = 0; i < a.size(); i++)
+	{
+		if (a[i].size() != b[i].size()) return false;
+		std::list<Coordinate>::const_iterator x = a[i].begin(), y = b[i].begin();
+		for (; x != a[i].end(); ++x, ++y) if (!igual(*x, *y)) return false;
+	}
+	return true;
+}
+
+// {[(lat, lon) (lat, lon)] [(lat, lon)] ...}
+static std::string aTextBoles(const LlistaBoles& v)
+{
+	std::string s = "{";
+	for (size_t i = 0; i < v.size(); i++)
+	{
+		s += (i ? " [" : "[");
+		bool primer = true;
+		for (std::list<Coordinate>::const_iterator it = v[i].begin(); it != v[i].end(); ++it)
+		{
+			s += (primer ? "" : " ") + aText(*it);
+			primer = false;
+		}
+		s += "]";
+	}
+	return s + "}";
+}
+
+static std::string txtCami(const std::vector<Coordinate>& v)
+{
+	if (v.empty()) return "(buit)";
+	std::string s;
+	for (size_t i = 0; i < v.size(); i++) s += (i ? " -> " : "") + aText(v[i]);
+	return s;
+}
+
 // ================================================================ BALLTREE
+static void anotaError(bool& ok, std::string& detall, const std::string& missatge)
+{
+	if (ok) detall = missatge;        // nomes guardem el primer error
+	ok = false;
+}
+
 // Recorre tot l'arbre comprovant les propietats que ha de complir qualsevol BallTree
-static void comprovaBola(BallTree* b, int& fulles, bool& ok)
+static void comprovaBola(BallTree* b, int& fulles, bool& ok, std::string& detall)
 {
 	std::vector<Coordinate>& cs = b->getCoordenades();
+	std::string mida = std::to_string(cs.size());
 
 	// totes les coordenades de la bola son dins del seu radi
 	for (size_t i = 0; i < cs.size(); i++)
 	{
-		if (Util::DistanciaHaversine(b->getPivot(), cs[i]) > b->getRadi() + 1e-6) ok = false;
+		double d = Util::DistanciaHaversine(b->getPivot(), cs[i]);
+		if (d > b->getRadi() + 1e-6)
+		{
+			anotaError(ok, detall, "bola de " + mida + " punts: el punt " + aText(cs[i]) + " es a " + aText(d)
+				+ " del pivot, mes que el radi " + aText(b->getRadi()));
+		}
 	}
 
 	BallTree* e = b->getEsquerre();
@@ -145,18 +271,29 @@ static void comprovaBola(BallTree* b, int& fulles, bool& ok)
 
 	if (e == nullptr && d == nullptr)             // fulla: un unic punt
 	{
-		if (cs.size() != 1) ok = false;
+		if (cs.size() != 1) anotaError(ok, detall, "fulla amb " + mida + " punts (n'ha de tenir 1)");
 		fulles++;
 		return;
 	}
-	if (e == nullptr || d == nullptr) { ok = false; return; }   // o 0 fills o 2
+	if (e == nullptr || d == nullptr)             // o 0 fills o 2
+	{
+		anotaError(ok, detall, "bola de " + mida + " punts amb un sol fill");
+		return;
+	}
 
 	// els fills reparteixen exactament els punts del pare
-	if (e->getCoordenades().size() + d->getCoordenades().size() != cs.size()) ok = false;
-	if (e->getCoordenades().empty() || d->getCoordenades().empty()) ok = false;
+	if (e->getCoordenades().size() + d->getCoordenades().size() != cs.size())
+	{
+		anotaError(ok, detall, "bola de " + mida + " punts, pero els fills en tenen "
+			+ std::to_string(e->getCoordenades().size()) + " + " + std::to_string(d->getCoordenades().size()));
+	}
+	if (e->getCoordenades().empty() || d->getCoordenades().empty())
+	{
+		anotaError(ok, detall, "bola de " + mida + " punts amb un fill buit");
+	}
 
-	comprovaBola(e, fulles, ok);
-	comprovaBola(d, fulles, ok);
+	comprovaBola(e, fulles, ok, detall);
+	comprovaBola(d, fulles, ok, detall);
 }
 
 static void testBallTreeUnPunt()
@@ -167,34 +304,43 @@ static void testBallTreeUnPunt()
 	v.push_back(C(41.49, 2.14));
 	t.construirArbre(v);
 
-	CHECK(t.getEsquerre() == nullptr);
-	CHECK(t.getDreta() == nullptr);
-	CHECK(t.getCoordenades().size() == 1);
-	CHECK(igual(t.getPivot(), C(41.49, 2.14)));
-	CHECK(t.getRadi() == 0.0);
+	CHECK_BOOL(t.getEsquerre() == nullptr, true);
+	CHECK_BOOL(t.getDreta() == nullptr, true);
+	CHECK_INT(t.getCoordenades().size(), 1);
+	CHECK_COORD(t.getPivot(), C(41.49, 2.14));
+	CHECK_NEAR(t.getRadi(), 0.0, 0.0);
 
 	std::vector<std::list<Coordinate>> out;
 	t.preOrdre(out);
-	CHECK(out.size() == 1);
+	CHECK_INT(out.size(), 1);
 }
 
 // Cada bola ha d'usar Util::calcularPuntCentral (la funcio dels profes); les fulles, el seu unic punt
-static void comprovaPivots(BallTree* b, bool& ok)
+static void comprovaPivots(BallTree* b, bool& ok, std::string& detall)
 {
 	if (b == nullptr) return;
 	std::vector<Coordinate> copia = b->getCoordenades();
 	bool fulla = (b->getEsquerre() == nullptr && b->getDreta() == nullptr);
+	std::string mida = std::to_string(copia.size());
 
 	if (fulla)
 	{
-		if (copia.size() != 1 || !igual(b->getPivot(), copia[0])) ok = false;
+		if (copia.size() != 1 || !igual(b->getPivot(), copia[0]))
+		{
+			anotaError(ok, detall, "fulla amb " + mida + " punts: el pivot ha de ser el seu unic punt");
+		}
 	}
-	else if (!igual(b->getPivot(), Util::calcularPuntCentral(copia)))
+	else
 	{
-		ok = false;
+		Coordinate esperat = Util::calcularPuntCentral(copia);
+		if (!igual(b->getPivot(), esperat))
+		{
+			anotaError(ok, detall, "bola de " + mida + " punts: pivot esperat " + aText(esperat)
+				+ ", obtingut " + aText(b->getPivot()));
+		}
 	}
-	comprovaPivots(b->getEsquerre(), ok);
-	comprovaPivots(b->getDreta(), ok);
+	comprovaPivots(b->getEsquerre(), ok, detall);
+	comprovaPivots(b->getDreta(), ok, detall);
 }
 
 static void testBallTreePivot()
@@ -205,11 +351,13 @@ static void testBallTreePivot()
 	t.construirArbre(pts);
 
 	bool ok = true;
-	comprovaPivots(&t, ok);
-	CHECK(ok);
+	std::string detall;
+	comprovaPivots(&t, ok, detall);
+	g_detall = detall;
+	CHECK_BOOL(ok, true);
 
 	std::vector<Coordinate> copia = pts;
-	CHECK(igual(t.getPivot(), Util::calcularPuntCentral(copia)));      // arrel
+	CHECK_COORD(t.getPivot(), Util::calcularPuntCentral(copia));      // arrel
 }
 
 static void testBallTreeInvariants()
@@ -221,16 +369,16 @@ static void testBallTreeInvariants()
 
 	int fulles = 0;
 	bool ok = true;
-	comprovaBola(&t, fulles, ok);
-	CHECK(ok);
-	CHECK(fulles == 200);                          // una fulla per punt
-	CHECK(t.getCoordenades().size() == 200);
+	std::string detall;
+	comprovaBola(&t, fulles, ok, detall);
+	g_detall = detall;
+	CHECK_BOOL(ok, true);
+	CHECK_INT(fulles, 200);                        // una fulla per punt
+	CHECK_INT(t.getCoordenades().size(), 200);
 }
 
 // Recorreguts "esperats" calculats a partir de l'estructura real de l'arbre (esquerre/dret/coordenades).
 // Aixi el test no depen de quin pivot s'usi per construir-lo.
-typedef std::vector<std::list<Coordinate>> LlistaBoles;
-
 static void bolaALlista(BallTree* b, LlistaBoles& out)
 {
 	out.push_back(std::list<Coordinate>(b->getCoordenades().begin(), b->getCoordenades().end()));
@@ -251,18 +399,6 @@ static void esperaPost(BallTree* b, LlistaBoles& out)
 	esperaPost(b->getEsquerre(), out); esperaPost(b->getDreta(), out); bolaALlista(b, out);
 }
 
-static bool iguals(const LlistaBoles& a, const LlistaBoles& b)
-{
-	if (a.size() != b.size()) return false;
-	for (size_t i = 0; i < a.size(); i++)
-	{
-		if (a[i].size() != b[i].size()) return false;
-		std::list<Coordinate>::const_iterator x = a[i].begin(), y = b[i].begin();
-		for (; x != a[i].end(); ++x, ++y) if (!igual(*x, *y)) return false;
-	}
-	return true;
-}
-
 static void testBallTreeRecorreguts()
 {
 	TEST("BallTree: recorreguts (pre, in, post) amb 4 punts");
@@ -281,21 +417,21 @@ static void testBallTreeRecorreguts()
 	esperaIn(&t, eIn);
 	esperaPost(&t, ePost);
 
-	std::cout << "  mides preOrdre: " << txt(mides(pre)) << std::endl;
+	CHECK_LLISTA(pre, ePre);         // cada recorregut visita les boles en l'ordre correcte
+	CHECK_LLISTA(in, eIn);
+	CHECK_LLISTA(post, ePost);
 
-	CHECK(iguals(pre, ePre));        // cada recorregut visita les boles en l'ordre correcte
-	CHECK(iguals(in, eIn));
-	CHECK(iguals(post, ePost));
-
-	CHECK(pre.size() == 7);          // 4 fulles + 3 boles internes (arbre binari ple)
-	CHECK(in.size() == 7);
-	CHECK(post.size() == 7);
+	CHECK_INT(pre.size(), 7);        // 4 fulles + 3 boles internes (arbre binari ple)
+	CHECK_INT(in.size(), 7);
+	CHECK_INT(post.size(), 7);
 
 	if (pre.size() == 7 && post.size() == 7)
 	{
-		CHECK(pre.front().size() == 4 && igual(pre.front().front(), P0) && igual(pre.front().back(), P3));
-		CHECK(post.back().size() == 4);          // l'arrel va primera en pre i ultima en post
-		CHECK(iguals(LlistaBoles(1, pre.front()), LlistaBoles(1, post.back())));
+		CHECK_INT(pre.front().size(), 4);                  // l'arrel conté els 4 punts, en l'ordre original
+		CHECK_COORD(pre.front().front(), P0);
+		CHECK_COORD(pre.front().back(), P3);
+		CHECK_INT(post.back().size(), 4);                  // l'arrel va primera en pre i ultima en post
+		CHECK_LLISTA(LlistaBoles(1, post.back()), LlistaBoles(1, pre.front()));
 	}
 }
 
@@ -308,29 +444,45 @@ static void testNodeMesProper()
 
 	std::vector<Coordinate> consultes = puntsAleatoris(100, 41.48, 2.13, 0.03);   // algunes ben lluny
 	int errors = 0;
+	std::string detall;
 	for (size_t i = 0; i < consultes.size(); i++)
 	{
+		// força bruta: el punt mes proper de debò
 		double millor = 1e18;
+		Coordinate millorC = pts[0];
 		for (size_t j = 0; j < pts.size(); j++)
 		{
 			double d = Util::DistanciaHaversine(consultes[i], pts[j]);
-			if (d < millor) millor = d;
+			if (d < millor) { millor = d; millorC = pts[j]; }
 		}
 
 		Coordinate Q = C(0.0, 0.0);
 		Coordinate r = t.nodeMesProper(consultes[i], Q, &t);
+		double dr = Util::DistanciaHaversine(consultes[i], r);
 
 		bool esDelArbre = false;
 		for (size_t j = 0; j < pts.size(); j++) if (igual(r, pts[j])) esDelArbre = true;
 
-		if (!esDelArbre || std::fabs(Util::DistanciaHaversine(consultes[i], r) - millor) > 1e-6) errors++;
-		if (!igual(r, Q)) errors++;                       // Q ha de quedar actualitzada
+		bool qOk = igual(r, Q);                           // Q ha de quedar actualitzada
+		if (!esDelArbre || std::fabs(dr - millor) > 1e-6 || !qOk)
+		{
+			if (errors == 0)
+			{
+				detall = "primera consulta fallida " + aText(consultes[i]) + ": esperat " + aText(millorC) + " a "
+					+ aText(millor) + " km, obtingut " + aText(r) + " a " + aText(dr) + " km"
+					+ (qOk ? "" : " (el parametre Q no s'ha actualitzat)")
+					+ (esDelArbre ? "" : " (no es cap punt de l'arbre)");
+			}
+			errors++;
+		}
 	}
-	CHECK(errors == 0);
+	std::cout << "  (info) " << consultes.size() << " consultes comparades amb força bruta" << std::endl;
+	g_detall = detall;
+	CHECK_INT(errors, 0);
 
 	// una consulta exactament sobre un node retorna aquest node
 	Coordinate Q = C(0.0, 0.0);
-	CHECK(igual(t.nodeMesProper(pts[57], Q, &t), pts[57]));
+	CHECK_COORD(t.nodeMesProper(pts[57], Q, &t), pts[57]);
 
 	// arbre d'un sol punt
 	BallTree u;
@@ -338,7 +490,7 @@ static void testNodeMesProper()
 	un.push_back(C(41.49, 2.14));
 	u.construirArbre(un);
 	Q = C(0.0, 0.0);
-	CHECK(igual(u.nodeMesProper(C(41.5, 2.2), Q, &u), C(41.49, 2.14)));
+	CHECK_COORD(u.nodeMesProper(C(41.5, 2.2), Q, &u), C(41.49, 2.14));
 }
 
 // Aquest test va l'ultim: si no s'eliminen els repetits la recursio no s'acaba i el programa peta
@@ -358,10 +510,12 @@ static void testBallTreeRepetits()
 
 	int fulles = 0;
 	bool ok = true;
-	comprovaBola(&t, fulles, ok);
-	CHECK(ok);
-	CHECK(fulles == 2);
-	CHECK(t.getCoordenades().size() == 2);
+	std::string detall;
+	comprovaBola(&t, fulles, ok, detall);
+	g_detall = detall;
+	CHECK_BOOL(ok, true);
+	CHECK_INT(fulles, 2);                          // 5 punts amb nomes 2 de diferents
+	CHECK_INT(t.getCoordenades().size(), 2);
 }
 
 // ================================================================ GRAF
@@ -398,24 +552,24 @@ static void testGrafComparteixNodes()
 	GrafSolucio g;
 	g.construeixGraf(camins);
 
-	CHECK(g.getNumNodes() == 5);                   // B nomes una vegada
-	CHECK(g.getNumArestes() == 4);
+	CHECK_INT(g.getNumNodes(), 5);                 // B nomes una vegada
+	CHECK_INT(g.getNumArestes(), 4);
 
 	int iA = g.getIndex(A), iB = g.getIndex(B);
-	CHECK(iA != -1 && iB != -1);
-	CHECK(g.getIndex(C(10.0, 10.0)) == -1);        // coordenada inexistent
+	CHECK_BOOL(iA != -1, true);
+	CHECK_BOOL(iB != -1, true);
+	CHECK_INT(g.getIndex(C(10.0, 10.0)), -1);      // coordenada inexistent
 	if (iA != -1 && iB != -1)
 	{
-		CHECK(igual(g.getCoord(iB), B));
-		CHECK(g.getVeins(iB).size() == 4);          // A, C, D, E
+		CHECK_COORD(g.getCoord(iB), B);
+		CHECK_INT(g.getVeins(iB).size(), 4);        // A, C, D, E
 
 		// aresta A-B: pes = Haversine i simetrica
 		double pesAB = -1, pesBA = -1;
 		for (size_t k = 0; k < g.getVeins(iA).size(); k++) if (g.getVeins(iA)[k].first == iB) pesAB = g.getVeins(iA)[k].second;
 		for (size_t k = 0; k < g.getVeins(iB).size(); k++) if (g.getVeins(iB)[k].first == iA) pesBA = g.getVeins(iB)[k].second;
-		CHECK(pesAB > 0);
-		CHECK(std::fabs(pesAB - Util::DistanciaHaversine(A, B)) < 1e-6);
-		CHECK(pesAB == pesBA);
+		CHECK_NEAR(pesAB, Util::DistanciaHaversine(A, B), 1e-6);
+		CHECK_NEAR(pesBA, pesAB, 0.0);              // simetrica
 	}
 	netejaCamins(camins);
 }
@@ -436,8 +590,8 @@ static void testGrafMargeError()
 
 	GrafSolucio g;
 	g.construeixGraf(camins);
-	CHECK(g.getNumNodes() == 3);
-	CHECK(g.getNumArestes() == 2);
+	CHECK_INT(g.getNumNodes(), 3);
+	CHECK_INT(g.getNumArestes(), 2);
 	netejaCamins(camins);
 
 	// cap aresta d'un node cap a ell mateix
@@ -445,8 +599,8 @@ static void testGrafMargeError()
 	c3.push_back(A); c3.push_back(C(41.4900 + 1e-9, 2.1400)); c3.push_back(B);
 	camins.push_back(mkCami(c3));
 	g.construeixGraf(camins);
-	CHECK(g.getNumNodes() == 2);
-	CHECK(g.getNumArestes() == 1);
+	CHECK_INT(g.getNumNodes(), 2);
+	CHECK_INT(g.getNumArestes(), 1);
 	netejaCamins(camins);
 }
 
@@ -461,13 +615,13 @@ static void testGrafReconstruir()
 	GrafSolucio g;
 	g.construeixGraf(camins);
 	g.construeixGraf(camins);
-	CHECK(g.getNumNodes() == 3);
-	CHECK(g.getNumArestes() == 2);
+	CHECK_INT(g.getNumNodes(), 3);
+	CHECK_INT(g.getNumArestes(), 2);
 	netejaCamins(camins);
 
 	g.construeixGraf(camins);                       // sense camins
-	CHECK(g.getNumNodes() == 0);
-	CHECK(g.getNumArestes() == 0);
+	CHECK_INT(g.getNumNodes(), 0);
+	CHECK_INT(g.getNumArestes(), 0);
 }
 
 // ================================================================ CAMI MES CURT
@@ -572,33 +726,44 @@ static void testCamiMesCurt()
 
 	std::vector<PuntDeInteresBase*> pdis;
 	m.getPdis(pdis);
-	CHECK(pdis.size() == 3);
+	CHECK_INT(pdis.size(), 3);
 	PuntDeInteresBase* pA = trobaPdi(pdis, "PoiA");
 	PuntDeInteresBase* pB = trobaPdi(pdis, "PoiB");
 	PuntDeInteresBase* pL = trobaPdi(pdis, "PoiLluny");
-	CHECK(pA != nullptr && pB != nullptr && pL != nullptr);
+	CHECK_BOOL(pA != nullptr && pB != nullptr && pL != nullptr, true);
 	if (pA == nullptr || pB == nullptr || pL == nullptr) return;
 
 	// A -> B: ha de passar per n1, n2, n3 i no per n4
 	CamiBase* cami = m.buscaCamiMesCurt(pA, pB);
-	CHECK(cami != nullptr);
+	CHECK_BOOL(cami != nullptr, true);
 	if (cami != nullptr)
 	{
 		std::vector<Coordinate> cs = cami->getCamiCoords();
+		std::cout << "  cami esperat (A->B): passa en ordre per " << aText(n1) << " -> " << aText(n2)
+			<< " -> " << aText(n3) << ", sense passar per " << aText(n4) << std::endl;
+		std::cout << "  cami obtingut      : " << txtCami(cs) << std::endl;
+
 		int p1 = posicio(cs, n1), p2 = posicio(cs, n2), p3 = posicio(cs, n3);
-		CHECK(p1 != -1 && p2 != -1 && p3 != -1);
-		CHECK(posicio(cs, n4) == -1);
-		CHECK(p1 < p2 && p2 < p3);                   // de "desde" cap a "a"
+		g_detall = "cami obtingut: " + txtCami(cs);
+		CHECK_BOOL(p1 != -1 && p2 != -1 && p3 != -1, true);
+		g_detall = "cami obtingut: " + txtCami(cs);
+		CHECK_BOOL(posicio(cs, n4) == -1, true);
+		g_detall = "posicions obtingudes: n1=" + std::to_string(p1) + " n2=" + std::to_string(p2) + " n3=" + std::to_string(p3);
+		CHECK_BOOL(p1 < p2 && p2 < p3, true);        // de "desde" cap a "a"
 	}
 
 	// B -> A: el mateix camí (graf no dirigit), sense n4
 	CamiBase* invers = m.buscaCamiMesCurt(pB, pA);
-	CHECK(invers != nullptr);
+	CHECK_BOOL(invers != nullptr, true);
 	if (invers != nullptr)
 	{
 		std::vector<Coordinate> cs = invers->getCamiCoords();
-		CHECK(posicio(cs, n2) != -1);
-		CHECK(posicio(cs, n4) == -1);
+		std::cout << "  cami esperat (B->A): passa per " << aText(n2) << " i no per " << aText(n4) << std::endl;
+		std::cout << "  cami obtingut      : " << txtCami(cs) << std::endl;
+		g_detall = "cami obtingut: " + txtCami(cs);
+		CHECK_BOOL(posicio(cs, n2) != -1, true);
+		g_detall = "cami obtingut: " + txtCami(cs);
+		CHECK_BOOL(posicio(cs, n4) == -1, true);
 	}
 
 	// Casos limit: no han de petar. La resposta exacta la decideixes tu.
@@ -612,9 +777,9 @@ static void testCamiMesCurt()
 	m.parsejaXmlElements(xml);
 	std::vector<PuntDeInteresBase*> pdis2;
 	m.getPdis(pdis2);
-	CHECK(pdis2.size() == 3);
+	CHECK_INT(pdis2.size(), 3);
 	CamiBase* altra = m.buscaCamiMesCurt(trobaPdi(pdis2, "PoiA"), trobaPdi(pdis2, "PoiB"));
-	CHECK(altra != nullptr);
+	CHECK_BOOL(altra != nullptr, true);
 }
 
 // ================================================================ executaTests
@@ -623,6 +788,7 @@ static int executaTestsInterns()
 	g_ok = 0;
 	g_fail = 0;
 	g_seed = 12345;
+	g_detall.clear();
 
 	testBallTreeUnPunt();
 	testBallTreePivot();
@@ -661,18 +827,34 @@ int executaTests()
 	std::cout.rdbuf(anterior);
 	std::string text = buffer.str();
 
-	// Resum: nomes les linies [FALLA] i l'ultima linia amb el total
+	// Resum per a la finestra: les linies [FALLA] amb les seves linies "esperat/obtingut/detall"
 	std::string resum;
 	std::string ultima;
 	int n = 0;
+	bool enFalla = false;
 	std::istringstream is(text);
 	std::string linia;
 	while (std::getline(is, linia))
 	{
 		if (linia.find("comprovacions OK") != std::string::npos) ultima = linia;
-		if (linia.find("[FALLA]") != std::string::npos && n++ < 25) resum += linia + "\n";
+
+		if (linia.find("[FALLA]") != std::string::npos)
+		{
+			enFalla = true;
+			n++;
+		}
+		else if (!(enFalla && linia.compare(0, 6, "      ") == 0))
+		{
+			enFalla = false;
+		}
+
+		if (enFalla && n <= 12)
+		{
+			if (linia.size() > 170) linia = linia.substr(0, 170) + "...";
+			resum += linia + "\n";
+		}
 	}
-	if (n > 25) resum += "... i " + std::to_string(n - 25) + " mes\n";
+	if (n > 12) resum += "... i " + std::to_string(n - 12) + " fallades mes\n";
 	if (resum.empty()) resum = "Cap fallada.\n";
 	resum = ultima + "\n\n" + resum;
 
