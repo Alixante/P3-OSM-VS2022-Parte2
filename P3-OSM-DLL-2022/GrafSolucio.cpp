@@ -4,33 +4,42 @@
 
 using namespace std;
 
-void GrafSolucio::dijkstra(size_t node, std::vector<double>& dist)
-{
+
+void GrafSolucio::dijkstra(size_t node, size_t node2, vector<double>& dist, vector<size_t>& anterior) {
 	dist.resize(m_numNodes, DISTMAX);
 	vector<bool> visitat(m_numNodes, false);
 	dist[node] = 0;
+	anterior.resize(m_numNodes, -1);
+	anterior[node] = node;
 	for (size_t count = 0; count < m_numNodes - 1; count++)
 	{
-		size_t posVeiAct = minDistance(dist, visitat);
+		int posVeiAct = (int)minDistance(dist, visitat);
+		if (posVeiAct == -1 || dist[posVeiAct] == DISTMAX) break;
 		visitat[posVeiAct] = true;
+		visitat[posVeiAct] = true;
+		if ((size_t)posVeiAct == node2) break;
+		//if (posVeiAct == node2) return;
 		for (const auto& vei : m_adj[posVeiAct])
 		{
-			size_t posVei = vei.first;
+			int posVei = vei.first;
 			double pes = vei.second;
 			if (!visitat[posVei])
 			{
-				if (dist[posVeiAct] != DISTMAX && dist[posVeiAct] + pes < dist[posVei]) { dist[posVei] = dist[posVeiAct] + pes; }
+				if (dist[posVeiAct] != DISTMAX && dist[posVeiAct] + pes < dist[posVei]) {
+					dist[posVei] = dist[posVeiAct] + pes;
+					anterior[posVei] = posVeiAct;
+				}
 			}
 		}
 	}
 }
 
+
 size_t GrafSolucio::minDistance(vector<double>& dist, vector<bool>& visitat)
 {
-	// Initialize min value
-	int min = DISTMAX;
-	size_t minIndex = -1;
-	for (size_t posVei = 0; posVei < m_numNodes; posVei++)
+	double min = DISTMAX;
+	int minIndex = -1;
+	for (int posVei = 0; posVei < m_numNodes; posVei++)
 		if (!visitat[posVei] && dist[posVei] <= min)
 		{
 			min = dist[posVei];
@@ -55,8 +64,6 @@ void GrafSolucio::construeixGraf(const std::vector<CamiSolucio*>& camins, double
 		for(size_t j = 0; j < coords.size(); j++)
 		{
 			int actual = afegirNode(coords[j]);
-			m_numNodes++;
-
 			if (anterior != -1 && anterior != actual)
 			{
 				//Algo falla aqui, acc
@@ -88,6 +95,8 @@ int GrafSolucio::afegirNode(const Coordinate& c)
 	m_coords.push_back(c);
 	m_adj.push_back(std::vector<std::pair<int, double>>());
 	m_index[calcularKey(c)] = index;
+	//m_index.insert(std::make_pair(c, index));
+	m_numNodes++;
 	return index;
 }
 

@@ -1,8 +1,8 @@
 
 
 
-Icono de CPP
-TestsPart2 - v2
+//Icono de CPP
+//TestsPart2 - v2
 // TestsPart2.cpp - Tests simples de la Part 2 (BallTree, Graf, cami mes curt)
 //
 // COM S'USA (dins el propi programa, sense projecte apart):

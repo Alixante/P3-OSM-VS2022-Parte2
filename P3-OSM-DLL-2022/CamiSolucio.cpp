@@ -12,7 +12,7 @@ void CamiSolucio::addNodeId(std::string id)
     m_refsNodes.push_back(id);
 }
 
-void CamiSolucio::addCoords(Coordinate& coords)
+void CamiSolucio::addCoords(const Coordinate& coords)
 {
     m_coordsNodes.push_back(coords);
 }

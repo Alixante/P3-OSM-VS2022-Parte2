@@ -10,7 +10,7 @@ class CamiSolucio : public CamiBase
 		std::vector<Coordinate> getCamiCoords() override;
 		void addNodeId(std::string id);
 		const std::vector<std::string>& getRefsNodes(){ return m_refsNodes; }
-		void addCoords(Coordinate& coords);
+		void addCoords(const Coordinate& coords);
 
 	private:
 		std::vector<std::string> m_refsNodes;

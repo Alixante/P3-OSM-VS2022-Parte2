@@ -20,6 +20,7 @@
 #include "CamiSolucio.h"
 #include <vector>
 
+
 #include <iostream>
 
 // Pots esborrar tot aquest fitxer i utilitzar el teu si ho veus oportu.
@@ -27,9 +28,77 @@
 
 
 CamiBase * MapaSolucio::buscaCamiMesCurt(PuntDeInteresBase *desde, PuntDeInteresBase *a) {
-    // TODO IMPLEMENTACIO DE LA SEGONA PART
-    return nullptr;
+
+	CamiSolucio* resultat = new CamiSolucio();
+
+	std::vector<Coordinate> cami;
+
+	if (desde == nullptr || a == nullptr)
+	{
+		return resultat;
+	}
+
+	Coordinate coordA{ 0.0, 0.0 };
+	coordA = m_ballTree->nodeMesProper(desde->getCoord(), coordA, m_ballTree);
+	Coordinate coordB{ 0.0, 0.0 };
+	coordB = m_ballTree->nodeMesProper(a->getCoord(), coordB, m_ballTree);
+
+	int posA = m_graf->getIndex(coordA);
+	int posB = m_graf->getIndex(coordB);
+
+	if ((posA != -1) && (posB != -1))
+	{
+		std::vector<size_t> anterior;
+		std::vector<double> vDist;
+		m_graf->dijkstra(posA, posB, vDist, anterior);
+
+		//SI SON EL MATEIX TORNAR A (edge case)
+		if (posA == posB)
+		{
+			resultat->addCoords(m_graf->getCoord(posA));
+			return resultat;
+		}
+
+		//SI NO EXISTEIX, RETURN PER EVITAR SORTIDA DE VECTOR, TORBATD ESPRES DE UN RATO DE DEBUGGING
+		if (vDist[posB] == (double)INT_MAX || anterior[posB] == -1)
+		{
+			return resultat; // sin camino
+		}
+
+		int it = posB;
+		cami.push_back(m_graf->getCoord(posB));
+		//resultat->addCoords(m_graf->getCoord(posB));
+
+		while (it != posA)
+		{
+			it = anterior[it];
+			//resultat->addCoords(m_graf->getCoord(it));
+			cami.push_back(m_graf->getCoord(it));
+		}
+		//cami.push_back(m_graf->getCoord(posA));
+
+		//Invertir vector (buscat)
+		std::reverse(cami.begin(), cami.end());
+		for (int i = 0; i < cami.size(); i++)
+		{
+			resultat->addCoords(cami[i]);
+		}
+	}
+	return resultat;
 }
+
+void MapaSolucio::addAllNodesTovector(std::vector<CamiSolucio*> camins)
+{
+	for (int i = 0; i < camins.size(); i++)
+	{
+		std::vector<Coordinate> cami = camins[i]->getCamiCoords();
+		for (int j = 0; j < cami.size(); j++)
+		{
+			m_nodesViaCoords.push_back(cami[j]);
+		}
+	}
+}
+
 
 
 
@@ -82,6 +151,16 @@ void MapaSolucio::parsejaXmlElements(std::vector<XmlElement>& xmlElements)
 	m_camins.clear();
 	m_puntsInteres.clear();
 	m_nodesVia.clear();
+	m_nodesViaCoords.clear();
+
+	if (m_graf != nullptr)
+	{
+		delete m_graf;
+	}
+	if (m_ballTree != nullptr)
+	{
+		delete m_ballTree;
+	}
 
 	std::vector<XmlElement>::iterator it;
 	for (auto it = xmlElements.begin(); it != xmlElements.end(); ++it)
@@ -117,7 +196,13 @@ void MapaSolucio::parsejaXmlElements(std::vector<XmlElement>& xmlElements)
 		processNodesIntoCamins();
 	}
 	//TIMERS_REPORT();
+	addAllNodesTovector(m_camins);
 
+	m_graf = new GrafSolucio();
+	m_graf->construeixGraf(m_camins);
+
+	m_ballTree = new BallTree();
+	m_ballTree->construirArbre(m_nodesViaCoords);
 	//LOG("Nodes via: " << m_nodesVia.size() << "	Camins: " << m_camins.size() << "  PDIs : " << m_puntsInteres.size());
 
 }
@@ -247,6 +332,8 @@ void MapaSolucio::processNodesIntoCamins()
 			}
 		}
 	}
+
+	
 
 }
 
